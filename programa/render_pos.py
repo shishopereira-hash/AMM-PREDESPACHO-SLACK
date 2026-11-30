@@ -30,21 +30,32 @@ def poe_chart(poe, W=952, H=240):
                  f'<text x="{X0-8}" y="{sy(t)+5:.1f}" text-anchor="end" font-size="16" fill="{G3}" font-family="IBM Plex Mono">{t}</text>')
     # unidad del eje Y (pedido de Luis Pablo 2026-11-18: el eje debe llevar su dimensional)
     g.append(f'<text transform="translate(13,{(Y0+Y1)/2:.1f}) rotate(-90)" text-anchor="middle" font-size="14" fill="{G3}" font-family="IBM Plex Mono">US$/MWh</text>')
-    bw = (X1 - X0) / len(vals) * 0.72
-    imax = vals.index(max(vals)); imin = vals.index(min(vals))
-    for i, v in enumerate(vals):
-        col = GOLD if i == imax else (BLUE if i == imin else '#9DBEF8')
-        g.append(f'<rect x="{sx(i)-bw/2:.1f}" y="{sy(v):.1f}" width="{bw:.1f}" height="{Y1-sy(v):.1f}" fill="{col}"/>')
-    avg = sum(vals) / len(vals)
+    # línea curva suave (spline monótono, sin rebasar 0) con indicadores (pedido de Luis Pablo 2026-11-30)
+    imax = vals.index(max(vals)); imin = vals.index(min(vals)); avg = sum(vals) / len(vals)
+    HALO = 'stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round"'
     g.append(f'<line x1="{X0}" y1="{sy(avg):.1f}" x2="{X1}" y2="{sy(avg):.1f}" stroke="{NAVY}" stroke-dasharray="5 4" stroke-width="1.5"/>')
-    g.append(f'<rect x="{X0+4}" y="{sy(avg)-22:.1f}" width="142" height="22" fill="#fff"/>'
-             f'<text x="{X0+8}" y="{sy(avg)-8:.1f}" font-size="16" fill="{NAVY}" font-family="IBM Plex Mono">prom. {avg:.2f}</text>')
+    g.append(f'<text x="{X1-6}" y="{sy(avg)+19:.1f}" text-anchor="end" {HALO} font-size="13" fill="{NAVY}" font-family="IBM Plex Mono">prom. {avg:.2f}</text>')
+    xs = [sx(i) for i in range(len(vals))]; ys = [sy(v) for v in vals]; n = len(xs)
+    if n > 1:
+        dx = [xs[i+1] - xs[i] for i in range(n-1)]; m = [(ys[i+1] - ys[i]) / dx[i] for i in range(n-1)]
+        t = [m[0]] + [0 if m[i-1] * m[i] <= 0 else 2 / (1 / m[i-1] + 1 / m[i]) for i in range(1, n-1)] + [m[-1]]
+        d = f'M{xs[0]:.1f},{ys[0]:.1f}'
+        for i in range(n-1):
+            h = dx[i]
+            d += f' C{xs[i]+h/3:.1f},{ys[i]+t[i]*h/3:.1f} {xs[i+1]-h/3:.1f},{ys[i+1]-t[i+1]*h/3:.1f} {xs[i+1]:.1f},{ys[i+1]:.1f}'
+        g.append(f'<path d="{d}" fill="none" stroke="{BLUE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>')
+    for i, v in enumerate(vals):
+        if i in (imax, imin): continue
+        g.append(f'<circle cx="{sx(i):.1f}" cy="{sy(v):.1f}" r="4.2" fill="#fff" stroke="{BLUE}" stroke-width="2.2"/>')
     pm, pn = poe[imax], poe[imin]
+    g.append(f'<circle cx="{sx(imax):.1f}" cy="{sy(vals[imax]):.1f}" r="7.5" fill="{GOLD}" stroke="{NAVY}" stroke-width="2"/>')
+    g.append(f'<circle cx="{sx(imin):.1f}" cy="{sy(vals[imin]):.1f}" r="7" fill="{NAVY}" stroke="#fff" stroke-width="2"/>')
     ax = min(max(sx(imax), X0 + 120), X1 - 120)
-    g.append(f'<text x="{ax:.1f}" y="{sy(vals[imax])-8:.1f}" text-anchor="middle" font-size="16" font-weight="600" fill="{NAVY}" font-family="IBM Plex Mono">{vals[imax]:.2f} · {esc(pm["gen"])}</text>')
-    ay = sy(vals[imin]) - 8
-    nx = min(max(sx(imin), X0 + 120), X1 - 120)
-    g.append(f'<text x="{nx:.1f}" y="{ay:.1f}" text-anchor="middle" font-size="16" font-weight="600" fill="{BLUE}" font-family="IBM Plex Mono">{vals[imin]:.2f} · {esc(pn["gen"])}</text>')
+    g.append(f'<text x="{ax:.1f}" y="{sy(vals[imax])-14:.1f}" text-anchor="middle" {HALO} font-size="13" font-weight="600" fill="{NAVY}" font-family="IBM Plex Mono">{vals[imax]:.2f} · {esc(pm["gen"])}</text>')
+    if imin != imax:
+        lx = min(sx(imin) + 76, X1 - 190)
+        g.append(f'<line x1="{sx(imin)+9:.1f}" y1="{sy(vals[imin])-2:.1f}" x2="{lx-6:.1f}" y2="{sy(hi*0.075):.1f}" stroke="{NAVY}" stroke-width="1"/>'
+                 f'<text x="{lx:.1f}" y="{sy(hi*0.075)+4:.1f}" {HALO} font-size="13" font-weight="600" fill="{NAVY}" font-family="IBM Plex Mono">{vals[imin]:.2f} · {esc(pn["gen"])}</text>')
     for i in range(0, len(vals), 3):
         g.append(f'<text x="{sx(i):.1f}" y="{H-8}" text-anchor="middle" font-size="14" fill="{G3}" font-family="IBM Plex Mono">{poe[i]["de"][:2]}h</text>')
     g.append(f'<line x1="{X0}" y1="{Y1}" x2="{X1}" y2="{Y1}" stroke="{NAVY}" stroke-width="2"/>')
