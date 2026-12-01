@@ -1,8 +1,8 @@
 name: Control de zafra en Slack
 
 # Hoja diaria de los ingenios, solo en #ingenios-cogeneradores (SLACK_ZAFRA_CHANNEL_2). Ya no va a #despacho-semanal.
-# Sale todos los días a la 1:00 PM (cron-job.org dispara este workflow por la API de GitHub);
-# los horarios de abajo son respaldo (1:00 PM y 1:45–5:45 PM), y el botón "Run workflow"
+# Normalmente sale junto con el posdespacho (workflow "Publicar posdespacho diario en Slack").
+# Este workflow es el respaldo (cron-job.org a la 1 y 2 PM por la API de GitHub); los horarios de abajo también son respaldo (1:00 PM y 1:45–5:45 PM), y el botón "Run workflow"
 # (también lo puede disparar cron-job.org con la API de GitHub).
 on:
   schedule:

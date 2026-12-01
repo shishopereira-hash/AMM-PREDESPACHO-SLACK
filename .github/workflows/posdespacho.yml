@@ -63,7 +63,10 @@ jobs:
             if python scripts/posdespacho.py --hay-pendientes; then
               python scripts/posdespacho.py --solo-publicar
               guardar
-              # la hoja de zafra sale aparte a la 1:00 PM (workflow "Control de zafra en Slack")
+              # hoja de zafra a #ingenios-cogeneradores al mismo tiempo que el posdespacho
+              # (si falla, la reintenta el workflow "Control de zafra en Slack" a la 1 y 2 PM)
+              python scripts/zafra.py || echo "Zafra: no se publicó ahora (se reintenta a la 1 PM)"
+              guardar
               break
             fi
             [ "$(date -u +%H)" -ge 21 ] && break
