@@ -190,7 +190,7 @@ def build_zafra(r, temporada, alto=1921, completa=False, grande=False):
     k = (kpi('ENERGÍA DEL DÍA', n0(t['E']), 'MWh', var_s)
          + kpi('FACTOR DE PLANTA', f'{fp_dia*100:.1f}', '%', f'plena carga<br>{n0(t["plena_dia"])} MWh',
                CANA if fp_dia >= .75 else AMBAR if fp_dia >= .5 else ROJO)
-         + kpi('ACUMULADO ZAFRA', f'{t["acum"]/1000:,.2f}', 'GWh', f'{fp_acum*100:.1f} % plena carga<br>{t["dias"]} días')
+         + kpi('ACUMULADO ZAFRA', f'{t["acum"]/1000:,.3f}', 'GWh', f'{fp_acum*100:.1f} % plena carga<br>{t["dias"]} días')
          + kpi('BLOQUES EN ZAFRA', str(t['n_zafra']), '', f'pendiente:<br>{esc(pend)}' if pend else 'ninguno pendiente'))
     hay_rojo = any(a[0] in ('alta', 'baja') for a in r['alertas'])
     p1 = _pagina(_cabeza(f'CONTROL DIARIO · ZAFRA {esc(temporada)}', f'Ingenios Cogeneradores<br>{fecha}',
@@ -244,7 +244,7 @@ def texto_zafra(r, temporada):
     var = (t['E'] - t['E_ant']) / t['E_ant'] * 100 if t['E_ant'] else None
     s = (f"🌾 *Control de zafra {temporada} · {d.day} {MESES[d.month-1]} {d.year}* (día {r['dia_n']})\n"
          f"• Energía del día: {t['E']:,.0f} MWh" + (f" ({'+' if var >= 0 else '−'}{abs(var):.1f} % vs ayer)" if var is not None else '') + "\n"
-         f"• Acumulado en zafra: {t['acum']/1000:,.2f} GWh · {fp_acum*100:.1f} % de plena carga · {t['n_zafra']} bloques\n")
+         f"• Acumulado en zafra: {t['acum']/1000:,.3f} GWh · {fp_acum*100:.1f} % de plena carga · {t['n_zafra']} bloques\n")
     graves = [x for k, x in r['alertas'] if k in ('zafra', 'alta', 'baja')]
     if graves:
         s += '⚠️ ' + ' · '.join(graves[:6]) + '\n'
