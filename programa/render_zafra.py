@@ -89,6 +89,14 @@ def tabla(filas, completa=False):
                      f'<div style="font-size:15px;color:{MUT}">{esc(f["nombre"])}</div></td>'
                      f'<td>{f["cvg"]:.2f}</td><td colspan="{8 if completa else 6}" style="white-space:normal;text-align:left;font-size:21px;color:{AMBAR}">CVG bajo, todavía sin arrancar (0 MWh)</td></tr>')
             continue
+        if f.get('apagado'):
+            fin = f['fin'] or ''
+            fin_txt = f'{fin[8:]}-{MESES[int(fin[5:7])-1]}' if fin else ''
+            rows += (f'<tr style="opacity:.6"><td><b style="font-family:Space Grotesk;font-size:24px">{esc(f["bloque"])}</b>'
+                     f'<div style="font-size:15px;color:{MUT}">{esc(f["nombre"])}</div></td>'
+                     f'<td colspan="{5 if completa else 3}" style="white-space:normal;text-align:left;font-size:21px;color:{MUT}">Bloque apagado · terminó zafra el {fin_txt}</td>'
+                     f'<td></td><td>{n0(f["acum"])}</td><td style="color:{MUT}">{f["dias"]}<div style="font-size:14px">desde {f["inicio"][8:]}-{MESES[int(f["inicio"][5:7])-1]}</div></td></tr>')
+            continue
         cvg = '—' if f['cvg'] is None else f'{f["cvg"]:.2f}'
         if f['cvg'] is not None and f['cvg_ant'] is not None and abs(f['cvg'] - f['cvg_ant']) > 0.005:
             cvg = f'<span style="color:{AGUA};font-weight:600">{cvg}</span><div style="font-size:15px;color:{MUT}">antes {f["cvg_ant"]:.2f}</div>'

@@ -166,7 +166,7 @@ def actualizar_estado(est, d, cvg, ch, cvg_ant):
     """Aplica el criterio de inicio / fin para el día d. Devuelve la lista de cambios."""
     cambios = []
     for b, e in est['bloques'].items():
-        if e.get('fijo'):                              # Retiro del Mercado / Indisponible: no se toca
+        if e.get('fijo') or e.get('apagado'):          # Retiro del Mercado / Indisponible / bloque apagado: no se toca
             continue
         c, ca = cvg.get(b), cvg_ant.get(b)
         gen = (ch.get(b) or (0, 0))[0]
@@ -214,7 +214,8 @@ def armar(d, est, pmax, info, cambios=None):
     for b in bloques:
         e = est['bloques'][b]
         z_hoy = en_zafra(est, b, d)
-        if not z_hoy and not e.get('pendiente'):
+        apagado = bool(e.get('apagado')) and not z_hoy and bool(e.get('inicio')) and _d(e['inicio']) >= temporada
+        if not z_hoy and not e.get('pendiente') and not apagado:
             continue
         E, pr = hist[d].get(b, (0, 0))
         Ea = hist[ant].get(b, (0, 0))[0] if ant else None
@@ -226,11 +227,12 @@ def armar(d, est, pmax, info, cambios=None):
         var = (E - Ea) / Ea if (Ea and Ea > 0 and z_ant) else None
         fp = E / (pm * 24) if pm else None
         filas.append({'bloque': b, 'nombre': info.get(b, {}).get('nombre', b), 'ingenio': info.get(b, {}).get('ingenio', ''),
-                      'zafra': z_hoy, 'pendiente': bool(e.get('pendiente')) and not z_hoy, 'inicio': e.get('inicio'),
+                      'zafra': z_hoy, 'pendiente': bool(e.get('pendiente')) and not z_hoy and not apagado, 'inicio': e.get('inicio'),
+                      'apagado': apagado, 'fin': e.get('fin'),
                       'cvg': cvg_hoy.get(b), 'cvg_ant': cvg_ant.get(b), 'E': E, 'E_ant': Ea, 'var': var,
-                      'pmax': pm, 'p_real': pr, 'fp': fp, 'acum': acum if z_hoy else 0, 'plena': plena if z_hoy else 0,
+                      'pmax': pm, 'p_real': pr, 'fp': fp, 'acum': acum if (z_hoy or apagado) else 0, 'plena': plena if z_hoy else 0,
                       'dias': ndias})
-    filas.sort(key=lambda f: (not f['zafra'], f['ingenio'], f['bloque']))
+    filas.sort(key=lambda f: (not f['zafra'], f['apagado'], f['ingenio'], f['bloque']))
 
     # serie diaria (total de los bloques en zafra cada día)
     serie = []
@@ -245,7 +247,7 @@ def armar(d, est, pmax, info, cambios=None):
            'dias': sum(1 for s in serie if s['E'] > 0), 'n_zafra': len(zf),
            'E_ant': serie[-2]['E'] if len(serie) >= 2 else None, 'inicio': ini_zafra}
 
-    sal = [s for s in salidas(d, bloques, temporada) if s['bloque'] in {f['bloque'] for f in filas}]
+    sal = [s for s in salidas(d, bloques, temporada) if s['bloque'] in {f['bloque'] for f in filas if not f['apagado']}]
     rso = rso_ingenios(d, bloques)
 
     # alertas
