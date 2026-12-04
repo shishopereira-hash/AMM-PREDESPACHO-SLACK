@@ -58,6 +58,13 @@ CVG_OVERRIDE = {
 }
 
 
+# Plantas que la AMM publica en una sección pero que en el modelo de datos (Directorio, CLASIFICACIÓN_CHX)
+# tienen otra tecnología. Se clasifican igual que en Power BI.
+TECH_OVERRIDE = {
+    'OOXOL': 'GAS',        # viene en "Motores reciprocantes"; es turbina de gas
+}
+
+
 def _ws_rows(ws, maxc=30):
     return [list(r) for r in ws.iter_rows(max_col=maxc, values_only=True)]
 
@@ -91,6 +98,7 @@ def parse_file(path):
         if not any(r[j] is not None for j, _ in dcols): continue
         tech = section
         if section == 'HIDRO' and n == 'CHIXOY': tech = 'CHIXOY'
+        tech = TECH_OVERRIDE.get(n, tech)
         if section == 'INTER':
             if n == 'ENERGIA DEL CARIBE': tech = 'CARIBE'
             elif 'IMPORTACIONES MEXICO' in n: tech = 'MEX'
