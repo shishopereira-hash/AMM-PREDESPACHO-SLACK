@@ -90,5 +90,10 @@
   "sha256": "631000ee7f4651897e8be651b3cc1522d776efefba6a08aee8ee70cd3b9e7f51",
   "local": "49_PDSREP20261205(1).xlsx",
   "descargado": "2026-12-04T08:10-06:00"
+ },
+ "https://www.amm.org.gt/pdfs2/programas_despacho/02_PROGRAMAS_DE_DESPACHO_SEMANAL/2026/01_PROGRAMAS_DE_DESPACHO_SEMANAL/50_PDS20261206.xlsx": {
+  "sha256": "238cbfee38e25dc4bebf5f011926b21a9d7299bc7a651da63b29339fffa3895c",
+  "local": "50_PDS20261206.xlsx",
+  "descargado": "2026-12-04T14:47-06:00"
  }
 }
