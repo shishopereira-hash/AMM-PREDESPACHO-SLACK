@@ -175,7 +175,15 @@ def build_rep(old, new, old_file, new_file):
     if len(days) == 1: dlabel = f"{a_.day}\u00a0de\u00a0{MESES[a_.month-1]}"
     elif a_.month == b_.month: dlabel = f"{a_.day} al {b_.day}\u00a0de\u00a0{MESES[b_.month-1]}"
     else: dlabel = f"{fdate(a_)} al {fdate(b_)}"
-    title = f"Redespacho sem. {new['week']}: el costo {'del' if len(days)==1 else 'del'} {dlabel} {'baja' if dc < 0 else 'sube'} {abs(dcp):.1f}%"
+    # Título según el tamaño del cambio (pedido 2026-12-07):
+    #   menos de 0.05 % -> "se mantiene igual";  0.05 % a 1 % -> "sube/baja ligeramente";  1 % o más -> "sube/baja X%"
+    if abs(dcp) < 0.05:
+        verbo = 'se mantiene igual'
+    elif abs(dcp) < 1:
+        verbo = f"{'baja' if dc < 0 else 'sube'} ligeramente ({'−' if dc < 0 else '+'}{abs(dcp):.1f}%)"
+    else:
+        verbo = f"{'baja' if dc < 0 else 'sube'} {abs(dcp):.1f}%"
+    title = f"Redespacho sem. {new['week']}: el costo del {dlabel} {verbo}"
     prev_lbl = 'predespacho original' if not old['is_rep'] else f"redespacho ({old['rev']})"
     subtitle = f"Redespacho ({new['rev']}) vigente {period(days)} · comparado con el {prev_lbl}"
 
@@ -187,8 +195,8 @@ def build_rep(old, new, old_file, new_file):
     cost = f"""<div style="display:flex;gap:40px;align-items:flex-end">
 <div><div class="sec" style="margin-bottom:4px">COSTO OPERATIVO · DÍAS AFECTADOS</div>
 <div class="mono" style="font-size:53px;font-weight:600;line-height:1.1"><span style="color:{CTX}">{co/1e6:,.2f}</span> <span style="color:{G3};font-size:36px">→</span> <span style="color:{BLUE}">{cn/1e6:,.2f}</span><span style="font-size:22px;color:{G2}"> M US$</span></div></div>
-<div class="mono" style="padding-bottom:6px"><div style="font-size:36px;font-weight:600;color:{GOLD if dc<0 else NAVY}">{'−' if dc<0 else '+'}{money(abs(dc))}</div>
-<div style="font-size:18px;color:{G2}">{'−' if dc<0 else '+'}{abs(dcp):.1f}% vs {prev_lbl}</div></div></div>"""
+{'<div class="mono" style="padding-bottom:6px"><div style="font-size:36px;font-weight:600;color:' + G2 + '">sin cambio</div><div style="font-size:18px;color:' + G2 + '">= 0.0% vs ' + prev_lbl + '</div></div>' if abs(dcp) < 0.05 else
+f'<div class="mono" style="padding-bottom:6px"><div style="font-size:36px;font-weight:600;color:{GOLD if dc<0 else NAVY}">{"−" if dc<0 else "+"}{money(abs(dc))}</div><div style="font-size:18px;color:{G2}">{"−" if dc<0 else "+"}{abs(dcp):.1f}% vs {prev_lbl}</div></div>'}</div>"""
 
     # Dumbbell por tecnología
     techs = sorted([t for t in MIX_ORDER if mo.get(t, 0) > 0.5 or mn.get(t, 0) > 0.5], key=lambda t: -max(mo.get(t, 0), mn.get(t, 0)))
@@ -229,6 +237,9 @@ def build_rep(old, new, old_file, new_file):
 <span>{esc(n)}</span><span class="mono" style="font-weight:600;color:{BLUE if d>0 else G2}">{'+' if d>0 else '−'}{n0(abs(d))}</span></div>
 <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:12px;background:{GRID}"><div style="width:{w:.1f}%;height:12px;background:{BLUE if d>0 else CTX}"></div></div>
 <span class="mono" style="font-size:16px;color:{G3};white-space:nowrap">{tag}</span></div></div>"""
+    if not ch:
+        prow = (f'<div style="font-size:21px;line-height:1.4;color:{G2}">Ninguna planta cambió su energía programada. '
+                f'El redespacho solo ajustó datos que no mueven el despacho (ver la nota de la AMM).</div>')
     plants = f"""<div style="flex:1;min-width:0"><div class="sec">CAMBIOS POR PLANTA · MWh</div>{prow}</div>"""
 
     cxo, cxn = po['CHIXOY'], pn['CHIXOY']
