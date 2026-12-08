@@ -381,7 +381,7 @@ def build_real_prog(n, carpeta_pds, carpeta_pos):
 def main():
     carpeta_pds, carpeta_pos, n, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), Path(sys.argv[4])
     out.mkdir(parents=True, exist_ok=True)
-    for nombre, fn, sem in ((f'{n:02d}_pronostico_hidro', build_pronostico, n), (f'{n-1:02d}_hidro_real_vs_prog', build_real_prog, n - 1)):
+    for nombre, fn, sem in ((f'{n:02d}_pronostico_hidro', build_pronostico, n), (f'{n-1:02d}_hidro_real_vs_prog', build_historial, n - 1)):
         html, datos = fn(sem, carpeta_pds, carpeta_pos)
         hp = out / f'{nombre}.html'; hp.write_text(html, encoding='utf-8')
         asyncio.run(to_png(hp, out / f'{nombre}.png', height=ALTO))
@@ -390,3 +390,135 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+# ---------------------------------------------------------------- imagen 3: historial real vs programado (formato aprobado S44)
+def _semana(carpeta_pds, carpeta_pos, n):
+    vers = archivos_semana(carpeta_pds, n)
+    base, dias, vig = programa(vers)
+    real = real_semana(carpeta_pos, dias)
+    o = sum(hidro_dia(base, j) for j in range(7))
+    v = sum(hidro_dia(*vig[d]) for d in dias)
+    r = sum(real_hidro(real[d]) for d in real)
+    return dict(n=n, dias=dias, o=o, v=v, r=r, completo=len(real) == 7, reps=len(vers) - 1,
+                base=base, vig=vig, real=real, faltan=[d for d in dias if d not in real])
+
+
+def _rango_corto(dias):
+    a, b = dias[0], dias[-1]
+    return f"{a.day}–{b.day} {MESES[b.month-1]}" if a.month == b.month else f"{a.day} {MESES[a.month-1]}–{b.day} {MESES[b.month-1]}"
+
+
+def build_historial(n, carpeta_pds, carpeta_pos, k=7):
+    S = [_semana(carpeta_pds, carpeta_pos, m) for m in range(n - k + 1, n + 1)]
+    u = S[-1]
+    var = lambda s: (s['r'] / s['o'] - 1) * 100
+    vu = var(u)
+    title = (f"Semana {n}: las hidros generaron {abs(vu):.0f} % {'más' if vu > 0 else 'menos'} del programa original"
+             if abs(vu) >= 0.5 else f"Semana {n}: las hidros generaron lo del programa original")
+    subtitle = "Hidroeléctricas sin Chixoy · programado semanal vs. real, GWh"
+    # ---- gráfica de pesas
+    W, LBL, X0, X1, RH, TOP = 952, 150, 190, 820, 80, 20
+    vals = [x for s in S for x in (s['o'], s['v'], s['r'])]
+    lo = math.floor(min(vals) / 1000 / 20) * 20; hi = math.ceil(max(vals) / 1000 / 20) * 20
+    if hi - lo < 60: hi = lo + 60
+    sx = lambda v: X0 + (X1 - X0) * (v / 1000 - lo) / (hi - lo)
+    H = TOP + RH * len(S) + 56
+    g = []
+    for t in range(lo, hi + 1, 20):
+        g.append(f'<line x1="{sx(t*1000):.1f}" x2="{sx(t*1000):.1f}" y1="{TOP-10}" y2="{TOP+RH*len(S)}" stroke="{GRID}" stroke-width="1.5"/>')
+        g.append(f'<text x="{sx(t*1000):.1f}" y="{TOP+RH*len(S)+36}" text-anchor="middle" font-family="IBM Plex Mono" font-size="19" fill="{G2}">{t}</text>')
+    g.append(f'<text x="{X1+40}" y="{TOP+RH*len(S)+36}" font-family="IBM Plex Mono" font-size="16" fill="{G2}">GWh</text>')
+    g.append(f'<line x1="{X0-10}" x2="{X1}" y1="{TOP+RH*len(S)}" y2="{TOP+RH*len(S)}" stroke="{NAVY}" stroke-width="2"/>')
+    for i, s in enumerate(S):
+        y = TOP + RH * i + RH / 2
+        ult = i == len(S) - 1
+        g.append(f'<text x="0" y="{y-4:.0f}" font-family="Space Grotesk" font-size="24" font-weight="600" fill="{NAVY}">S{s["n"]}</text>')
+        g.append(f'<text x="0" y="{y+22:.0f}" font-family="IBM Plex Mono" font-size="16" fill="{G2}">{_rango_corto(s["dias"])}</text>')
+        xs = [sx(s['o']), sx(s['v']), sx(s['r'])]
+        g.append(f'<line x1="{min(xs):.1f}" x2="{max(xs):.1f}" y1="{y}" y2="{y}" stroke="{GOLD if ult else "#9DBEF8"}" stroke-width="4"/>')
+        g.append(f'<circle cx="{xs[0]:.1f}" cy="{y}" r="10" fill="#A3ACBB"/>')
+        if s['reps'] and abs(s['v'] - s['o']) > 50:
+            g.append(f'<circle cx="{xs[1]:.1f}" cy="{y}" r="10" fill="#fff" stroke="{NAVY}" stroke-width="3"/>')
+        g.append(f'<circle cx="{xs[2]:.1f}" cy="{y}" r="11" fill="{GOLD if ult else BLUE}"/>')
+        # etiquetas: cada valor junto a su propio punto (afuera del tramo)
+        izq = min(xs); der = max(xs)
+        if xs[0] <= izq + 1:
+            g.append(f'<text x="{xs[0]-16:.1f}" y="{y+7}" text-anchor="end" font-family="IBM Plex Mono" font-size="20" fill="{G2}">{s["o"]/1000:.1f}</text>')
+        elif xs[0] >= der - 1:
+            g.append(f'<text x="{xs[0]+16:.1f}" y="{y+7}" font-family="IBM Plex Mono" font-size="20" fill="{G2}">{s["o"]/1000:.1f}</text>')
+        else:
+            g.append(f'<text x="{xs[0]:.1f}" y="{y+34}" text-anchor="middle" font-family="IBM Plex Mono" font-size="18" fill="{G2}">{s["o"]/1000:.1f}</text>')
+        fs, fw = (28, 700) if ult else (22, 700)
+        if ult:
+            g.append(f'<text x="{xs[2]:.1f}" y="{y-20}" text-anchor="middle" font-family="IBM Plex Mono" font-size="28" font-weight="700" fill="{NAVY}">{s["r"]/1000:.1f}</text>')
+        elif xs[2] >= der - 1 and abs(xs[2] - xs[0]) > 12:
+            g.append(f'<text x="{xs[2]+18:.1f}" y="{y+8}" font-family="IBM Plex Mono" font-size="22" font-weight="700" fill="{NAVY}">{s["r"]/1000:.1f}</text>')
+        elif xs[2] <= izq + 1 and abs(xs[2] - xs[0]) > 12:
+            g.append(f'<text x="{xs[2]-18:.1f}" y="{y+8}" text-anchor="end" font-family="IBM Plex Mono" font-size="22" font-weight="700" fill="{NAVY}">{s["r"]/1000:.1f}</text>')
+        else:
+            g.append(f'<text x="{xs[2]:.1f}" y="{y-18}" text-anchor="middle" font-family="IBM Plex Mono" font-size="20" font-weight="700" fill="{NAVY}">{s["r"]/1000:.1f}</text>')
+        v_ = var(s); txt = f'{"+" if v_ >= 0 else "−"}{abs(v_):.0f}'
+        if ult:
+            g.append(f'<rect x="{W-82}" y="{y-21}" width="82" height="42" rx="4" fill="{GOLD}"/>')
+            g.append(f'<text x="{W-10}" y="{y+8}" text-anchor="end" font-family="IBM Plex Mono" font-size="23" font-weight="700" fill="{NAVY}">{txt}</text>')
+        else:
+            g.append(f'<text x="{W-10}" y="{y+8}" text-anchor="end" font-family="IBM Plex Mono" font-size="23" font-weight="600" fill="{BLUE if v_ >= 0 else NAVY}">{txt}</text>')
+    leyenda = (f'<div class="mono" style="display:flex;align-items:center;gap:22px;font-size:18px;color:{G2};margin-bottom:4px">'
+               f'<span><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#A3ACBB;vertical-align:-2px;margin-right:6px"></span>Programado (original)</span>'
+               f'<span><span style="display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid {NAVY};vertical-align:-3px;margin-right:6px"></span>Última reprogramación</span>'
+               f'<span style="color:{NAVY};font-weight:600"><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:{BLUE};vertical-align:-2px;margin-right:6px"></span>Real</span>'
+               f'<span style="margin-left:auto">VAR. %</span></div>')
+    graf = leyenda + f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}">{"".join(g)}</svg>'
+    # ---- nota
+    if u['reps'] and abs(u['v'] - u['o']) >= 50:
+        n1_ = (f"La reprogramación {'subió' if u['v'] > u['o'] else 'bajó'} el programa de {u['o']/1000:.1f} a {u['v']/1000:.1f} GWh "
+               f"y lo real quedó {abs((u['r']/u['v']-1)*100):.0f} % {'por encima' if u['r'] > u['v'] else 'por debajo'}.")
+    elif u['reps']:
+        n1_ = f"La reprogramación casi no movió el programa ({(u['v']-u['o'])/1000:+.2f} GWh); lo real quedó {abs((u['r']/u['v']-1)*100):.0f} % {'por encima' if u['r'] > u['v'] else 'por debajo'}."
+    else:
+        n1_ = f"Sin reprogramación; lo real quedó {abs(vu):.0f} % {'por encima' if vu > 0 else 'por debajo'} del programa."
+    arriba = sum(1 for s in S[:-1] if s['r'] > s['o'])
+    n2_ = f" En las {len(S)-1} semanas anteriores lo real superó al programa original en {arriba}."
+    nota = n1_ + n2_ + " VAR. % = real vs. programa original."
+    if u['faltan']: nota += f" Faltan posdespachos: {', '.join(fdia(d) for d in u['faltan'])}."
+    # ---- centrales con mayor desvío (programa original vs real)
+    dias_ok = [d for d in u['dias'] if d in u['real']]
+    pl = []
+    for k_, serie in u['base']['hidro'].items():
+        if k_ == 'CHIXOY': continue
+        p_ = sum(serie[u['dias'].index(d)] for d in dias_ok)
+        r_ = sum(real_planta(u['real'][d], k_) for d in dias_ok)
+        pl.append((r_ - p_, k_, p_, r_))
+    top = sorted(pl, key=lambda x: -abs(x[0]))[:6]
+    conc = sum(abs(x[0]) for x in top) / sum(abs(x[0]) for x in pl) * 100
+    neto = sum(x[0] for x in pl)
+    dmax = max(abs(x[0]) for x in top)
+    filas = ''
+    for d_, k_, p_, r_ in top:
+        w = 330 * abs(d_) / dmax
+        pc = (r_ / p_ - 1) * 100 if p_ else None
+        filas += (f'<tr style="border-top:1px solid {DIV}">'
+                  f'<td style="padding:9px 0;font-family:Space Grotesk;font-size:24px;font-weight:500">{esc(bonito(k_))}</td>'
+                  f'<td style="padding:9px 0 9px 10px;white-space:nowrap"><span style="display:inline-block;height:20px;width:{w:.0f}px;background:{BLUE if d_ >= 0 else NAVY};vertical-align:-3px"></span>'
+                  f'<span style="font-size:21px;font-weight:700;margin-left:10px">{d_/1000:+.2f}</span></td>'
+                  f'<td style="text-align:right;font-size:21px;color:{G2};padding-left:10px">{p_/1000:.2f}</td>'
+                  f'<td style="text-align:right;font-size:21px;padding-left:18px">{r_/1000:.2f}</td>'
+                  f'<td style="text-align:right;font-size:21px;font-weight:600;padding-left:18px;color:{BLUE if (pc or 0) >= 0 else NAVY}">'
+                  f'{("+" if pc >= 0 else "−") + format(abs(pc), ".0f") if pc is not None else "—"}</td></tr>')
+    th = lambda t, a='left': f'<th style="text-align:{a};font-weight:500;font-size:16px;letter-spacing:.08em;color:{G2};padding-bottom:8px">{t}</th>'
+    tabla = (f'<table class="mono" style="width:100%"><tr>{th("CENTRAL")}{th("DESVÍO REAL − PROGRAMADO, GWh")}{th("PROG.", "right")}{th("REAL", "right")}{th("VAR. %", "right")}</tr>{filas}</table>')
+    mayor = top[0]
+    pie = (f"La mayor desviación es {bonito(mayor[1])} ({mayor[0]/1000:+.1f} GWh); el desvío neto de la semana fue {neto/1000:+.1f} GWh "
+           f"contra el programa original. No incluye Chixoy.")
+    body = f"""
+<div>{graf}<div class="mono" style="font-size:18px;color:{G2};line-height:1.45;margin-top:6px">{esc(nota)}</div></div>
+<div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+ <div style="font-family:Space Grotesk;font-size:29px;font-weight:700;color:{NAVY};white-space:nowrap">Centrales con mayor desvío · semana {n}</div>
+ <div class="mono" style="font-size:16px;color:{G2};text-align:right;white-space:nowrap">las 6 suman el {conc:.0f} %<br>de las desviaciones</div></div>
+ {tabla}
+ <div class="mono" style="font-size:17px;color:{G2};margin-top:10px;line-height:1.4">{esc(pie)}</div></div>"""
+    html = frame('MERCADO MAYORISTA · PRONÓSTICO HIDRO', title, subtitle, body, 'AMM · Modelo de datos MM GT', ALTO)
+    datos = dict(semanas=[(s['n'], round(s['o']), round(s['v']), round(s['r'])) for s in S], top=[(k_, round(p_), round(r_)) for d_, k_, p_, r_ in top],
+                 conc=conc, neto=neto, faltan=[str(d) for d in u['faltan']])
+    return html, datos
