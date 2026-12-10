@@ -112,7 +112,8 @@ def extract_zip(zip_bytes, dest_dir, date):
 
 
 # ---------------------------------------------------------------- comparación
-EXTRA_NEMO = {('MOTORES', 'INNOVA'): 'INV-G', ('EOLICA', 'COMAPA'): 'CMP-E', ('MOTORES', 'ESUS'): 'ESU-G'}
+EXTRA_NEMO = {('MOTORES', 'INNOVA'): 'INV-G', ('EOLICA', 'COMAPA'): 'CMP-E', ('MOTORES', 'ESUS'): 'ESU-G',
+              ('SOLAR', 'KRYSTAL SOLAR'): 'KRY-F'}
 # Plantas que se suman como una sola (cascadas, bloques, unidades). Lo demás se agrupa por
 # nemo sin número de unidad/bloque (p. ej. JEN-C1 + JEN-C2 = JEN-C; MAG-B1..B7 = MAG-B).
 GRUPOS = {
