@@ -1,9 +1,13 @@
-"""Hoja diaria de control de zafra (uso interno). Estilo propio: oscuro, verde caña y ámbar."""
+"""Hoja diaria de control de zafra (uso interno). Estilo claro: verde muy claro con foto de caña tenue de fondo."""
 import html
 from render import ASSETS
 
-BG, PANEL, LINE, TXT, MUT, DIM = '#0F1A14', '#16251C', '#27392E', '#EEF3EA', '#93A598', '#5E7064'
-CANA, CANA2, AMBAR, ROJO, AGUA = '#7CC36E', '#3E6B37', '#F0B429', '#EF5B4B', '#8FD3C1'
+BG, PANEL, LINE, TXT, MUT, DIM = '#F1F8EC', 'rgba(255,255,255,.88)', '#D5E3CE', '#14261A', '#4F6656', '#7A8D7F'
+CANA, CANA2, AMBAR, ROJO, AGUA = '#2E8B3A', '#A9D39C', '#B7791F', '#D23F31', '#15837A'
+SUBT = '#24372A'                         # subtítulos y pie: casi negro para que se lean sobre la foto
+FONDO = ASSETS / 'fondo_cana.jpg'       # foto de caña (imagen generada para el canal, sin crédito)
+VELO = 0.86                              # opacidad del verde claro sobre la foto (foto al ~14 %)
+ANCHO_TOTAL = 1080 + 1640                # las dos hojas lado a lado
 MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 
@@ -85,16 +89,16 @@ def tabla(filas, completa=False):
     rows = ''
     for f in filas:
         if f['pendiente']:
-            rows += (f'<tr style="opacity:.6"><td><b style="font-family:Space Grotesk;font-size:24px">{esc(f["bloque"])}</b>'
+            rows += (f'<tr><td><b style="font-family:Space Grotesk;font-size:24px">{esc(f["bloque"])}</b>'
                      f'<div style="font-size:15px;color:{MUT}">{esc(f["nombre"])}</div></td>'
                      f'<td>{f["cvg"]:.2f}</td><td colspan="{8 if completa else 6}" style="white-space:normal;text-align:left;font-size:21px;color:{AMBAR}">CVG bajo, todavía sin arrancar (0 MWh)</td></tr>')
             continue
         if f.get('apagado'):
             fin = f['fin'] or ''
             fin_txt = f'{fin[8:]}-{MESES[int(fin[5:7])-1]}' if fin else ''
-            rows += (f'<tr style="opacity:.6"><td><b style="font-family:Space Grotesk;font-size:24px">{esc(f["bloque"])}</b>'
+            rows += (f'<tr><td><b style="font-family:Space Grotesk;font-size:24px">{esc(f["bloque"])}</b>'
                      f'<div style="font-size:15px;color:{MUT}">{esc(f["nombre"])}</div></td>'
-                     f'<td colspan="{5 if completa else 3}" style="white-space:normal;text-align:left;font-size:21px;color:{MUT}">Bloque apagado · terminó zafra el {fin_txt}</td>'
+                     f'<td colspan="{5 if completa else 3}" style="white-space:normal;text-align:left;font-size:28px;font-weight:500;color:{MUT}">Bloque apagado · terminó zafra el {fin_txt}</td>'
                      f'<td></td><td>{n0(f["acum"])}</td><td style="color:{MUT}">{f["dias"]}<div style="font-size:14px">desde {f["inicio"][8:]}-{MESES[int(f["inicio"][5:7])-1]}</div></td></tr>')
             continue
         cvg = '—' if f['cvg'] is None else f'{f["cvg"]:.2f}'
@@ -163,17 +167,27 @@ def _cabeza(label, titulo, sub):
   <div style="display:flex;flex-direction:column;gap:8px">
    <div class="m" style="font-size:19px;letter-spacing:.14em;color:{AMBAR}">{label}</div>
    <div style="font-size:48px;font-weight:700;letter-spacing:-.02em;line-height:1.08">{titulo}</div>
-   <div style="font-size:22px;color:{MUT}">{sub}</div>
+   <div style="font-size:27px;font-weight:500;color:{SUBT}">{sub}</div>
   </div>
  </div>
  <div style="height:5px;background:linear-gradient(90deg,{CANA} 0 70%,{AMBAR} 70% 100%);border-radius:3px"></div>"""
 
 
+def _fondo(x0, alto):
+    """Verde claro + foto tenue; la foto cubre las dos hojas juntas (x0 = posición de la hoja)."""
+    w = max(ANCHO_TOTAL, alto * 1344 / 756)
+    h = w * 756 / 1344
+    dx, dy = -(w - ANCHO_TOTAL) / 2 - x0, -(h - alto) / 2
+    v = f'rgba(241,248,236,{VELO})'
+    return (f"background:linear-gradient({v},{v}),url('{FONDO.as_uri()}');"
+            f"background-size:auto,{w:.0f}px {h:.0f}px;background-position:0 0,{dx:.0f}px {dy:.0f}px;background-repeat:no-repeat;background-color:{BG};")
+
+
 def _pagina(contenido, pie, ancho=1080):
     return HEAD + f"""
-<div id="page" style="width:{ancho}px;box-sizing:border-box;background:{BG};color:{TXT};font-family:'Space Grotesk',sans-serif;padding:40px 36px 30px;display:flex;flex-direction:column;gap:22px;min-height:1921px;justify-content:space-between">
+<div id="page" style="width:{ancho}px;box-sizing:border-box;FONDO_PAG;color:{TXT};font-family:'Space Grotesk',sans-serif;padding:40px 36px 30px;display:flex;flex-direction:column;gap:22px;min-height:1921px;justify-content:space-between">
 {contenido}
- <div style="font-size:15px;color:{DIM};line-height:1.35" class="m">{pie}</div>
+ <div style="font-size:18px;font-weight:500;color:{SUBT};line-height:1.35" class="m">{pie}</div>
 </div></body></html>"""
 
 
@@ -196,7 +210,7 @@ def build_zafra(r, temporada, alto=1921, completa=False, grande=False):
     p1 = _pagina(_cabeza(f'CONTROL DIARIO · ZAFRA {esc(temporada)}', f'Ingenios Cogeneradores<br>{fecha}',
                          f"Día {r['dia_n']} de zafra · inició el {ini.day} de {MESES[ini.month-1]}") + f"""
  <div style="display:flex;gap:12px">{k}</div>
- <div class="card" style="padding:20px 24px;border-color:{'#6b2f27' if hay_rojo else LINE}">
+ <div class="card" style="padding:20px 24px;border-color:{'#E9A79E' if hay_rojo else LINE}">
   <div class="sec">ALERTAS DEL DÍA</div>{alertas_html(r['alertas'])}</div>
  <div style="display:flex;gap:12px">
   <div class="card" style="flex:1;padding:20px 22px"><div class="sec">SALIDAS Y FALLAS</div>{salidas_html(r['salidas'], r['rso'])}</div>
@@ -233,8 +247,8 @@ def build_zafra(r, temporada, alto=1921, completa=False, grande=False):
         p2 = (p2.replace('font-size:20px;color', 'font-size:23px;color').replace('<div style="font-size:19px">desde', '<div style="font-size:22px">desde')
                 .replace("th{font-family:'IBM Plex Mono',monospace;font-size:20px;", "th{font-family:'IBM Plex Mono',monospace;font-size:22px;"))
     # las dos hojas se publican juntas, lado a lado, con la misma altura
-    p1 = p1.replace('min-height:1921px', f'min-height:{alto}px')
-    p2 = p2.replace('min-height:1921px', f'min-height:{alto}px')
+    p1 = p1.replace('min-height:1921px', f'min-height:{alto}px').replace('FONDO_PAG;', _fondo(0, alto), 1)
+    p2 = p2.replace('min-height:1921px', f'min-height:{alto}px').replace('FONDO_PAG;', _fondo(1080, alto), 1)
     return [p1, p2]
 
 
