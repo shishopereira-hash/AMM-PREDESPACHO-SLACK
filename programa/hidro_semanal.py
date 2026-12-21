@@ -388,9 +388,6 @@ def main():
         print(nombre, json.dumps(datos, ensure_ascii=False, default=str))
 
 
-if __name__ == '__main__':
-    main()
-
 
 # ---------------------------------------------------------------- imagen 3: historial real vs programado (formato aprobado S44)
 def _semana(carpeta_pds, carpeta_pos, n):
@@ -522,3 +519,7 @@ def build_historial(n, carpeta_pds, carpeta_pos, k=7):
     datos = dict(semanas=[(s['n'], round(s['o']), round(s['v']), round(s['r'])) for s in S], top=[(k_, round(p_), round(r_)) for d_, k_, p_, r_ in top],
                  conc=conc, neto=neto, faltan=[str(d) for d in u['faltan']])
     return html, datos
+
+
+if __name__ == '__main__':
+    main()
