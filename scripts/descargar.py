@@ -21,13 +21,34 @@ UA = {'User-Agent': 'Mozilla/5.0 (AMM-PREDESPACHO-SLACK)'}
 GT = dt.timezone(dt.timedelta(hours=-6))
 
 
-def semana_amm(domingo):
-    """Semana AMM: semanas domingo-sábado; la semana 1 es la que contiene el 1 de enero."""
-    sabado = domingo + dt.timedelta(days=6)
-    anio = sabado.year
+def _num(domingo, anio):
+    """Número de la semana del domingo contando desde la semana que contiene el 1 de enero de 'anio'."""
     ene1 = dt.date(anio, 1, 1)
     dom1 = ene1 - dt.timedelta(days=(ene1.weekday() + 1) % 7)   # domingo de la semana del 1 de enero
-    return anio, (domingo - dom1).days // 7 + 1
+    return (domingo - dom1).days // 7 + 1
+
+
+def semanas_posibles(domingo):
+    """(año, semana) con que la AMM puede numerar la semana de ese domingo, de la más probable a la menos.
+    La AMM no es pareja en el cambio de año: la semana del 28-dic-2025 fue la 01 de 2026, pero la del
+    27-dic-2026 salió como la 53 de 2026. Se prueban las variantes y se usa la que tenga archivos."""
+    out = [(domingo.year, _num(domingo, domingo.year))]           # año del domingo (p. ej. 53 de 2026)
+    sab = domingo + dt.timedelta(days=6)
+    if sab.year != domingo.year:
+        out.append((sab.year, 1))                                  # semana del 1 de enero = 01 del año nuevo
+    if domingo.month == 1 and out[0][1] > 1:
+        out.append((domingo.year, out[0][1] - 1))                  # año nuevo contado desde el primer domingo
+    return list(dict.fromkeys(out))
+
+
+def semana_amm(domingo):
+    """(año, semana) de la semana de ese domingo. Si ya está descargado el predespacho original de ese
+    domingo (NN_PDSaaaammdd.xlsx), manda su número; si no, la variante más probable."""
+    for f in DATA.glob(f'*/*_PDS{domingo:%Y%m%d}.xlsx'):
+        m = re.match(r'(\d+)_PDS\d{8}\.xlsx$', f.name)
+        if m and f.parent.name.isdigit():
+            return int(f.parent.name), int(m.group(1))
+    return semanas_posibles(domingo)[0]
 
 
 def domingos_a_revisar(hoy):
@@ -36,12 +57,16 @@ def domingos_a_revisar(hoy):
 
 
 def listar(domingo):
-    anio, sem = semana_amm(domingo)
-    url = f"{BASE}?anio={anio}&fechadomingo={domingo:%Y%m%d}&semana={sem:02d}"
-    r = requests.get(url, headers=UA, timeout=60)
-    r.raise_for_status()
-    links = re.findall(r'href="([^"]+\.xlsx?)"', r.text, re.I)
-    return anio, sem, links
+    """Prueba las numeraciones posibles y devuelve la primera página de la AMM que tenga archivos."""
+    pos = semanas_posibles(domingo)
+    for anio, sem in pos:
+        url = f"{BASE}?anio={anio}&fechadomingo={domingo:%Y%m%d}&semana={sem:02d}"
+        r = requests.get(url, headers=UA, timeout=60)
+        r.raise_for_status()
+        links = re.findall(r'href="([^"]+\.xlsx?)"', r.text, re.I)
+        if links:
+            return anio, sem, links
+    return pos[0][0], pos[0][1], []
 
 
 def huella(fuente, nombre):
@@ -87,7 +112,8 @@ def main():
             if prev and prev['sha256'] == h:
                 continue                                   # ya lo tenemos, sin cambios
             wk, es_rep, fecha = int(m.group(1)), bool(m.group(2)), m.group(3)
-            carpeta = DATA / str(anio); carpeta.mkdir(parents=True, exist_ok=True)
+            my = re.search(r'/(20\d\d)/[^/]*/[^/]+$', url)
+            carpeta = DATA / (my.group(1) if my else str(anio)); carpeta.mkdir(parents=True, exist_ok=True)
             igual = [f for f in carpeta.glob(f'{wk:02d}_PDS*.xlsx')
                      if hashlib.sha256(f.read_bytes()).hexdigest() == h or mismo_contenido(f, b.content)]
             if igual:                                      # ya estaba (subido a mano o descargado antes)
@@ -115,8 +141,7 @@ def hay_proximo():
     """True si ya está descargado el predespacho de la semana que empieza el próximo domingo."""
     hoy = dt.datetime.now(GT).date()
     dom = domingos_a_revisar(hoy)[1]
-    anio, sem = semana_amm(dom)
-    return (DATA / str(anio) / f'{sem:02d}_PDS{dom:%Y%m%d}.xlsx').exists()
+    return any(DATA.glob(f'*/*_PDS{dom:%Y%m%d}.xlsx'))
 
 
 if __name__ == '__main__':
