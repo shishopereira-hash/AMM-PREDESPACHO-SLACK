@@ -101,10 +101,10 @@ def mix_bar(rows):
     tot = sum(x['real'] for x in r)
     if not tot: return ''
     segs = ''.join(f'<div style="width:{x["real"]/tot*100:.2f}%;background:{TECH_COLOR.get(x["tech"], CTX)};height:30px"></div>' for x in r)
-    leg = ''.join(f'<div style="display:flex;align-items:center;gap:7px;font-size:17px;white-space:nowrap"><div style="width:13px;height:13px;background:{TECH_COLOR.get(x["tech"], CTX)};flex-shrink:0"></div>'
-                  f'{esc({'MEX': 'Importación México'}.get(x["tech"], TECH_NAME_POS.get(x["tech"], x["tech"])))} <span class="mono" style="color:{G2};font-size:15px">{x["real"]/tot*100:.1f}%</span></div>' for x in r)
+    leg = ''.join(f'<div style="display:flex;align-items:center;gap:6px;font-size:15px;white-space:nowrap"><div style="width:13px;height:13px;background:{TECH_COLOR.get(x["tech"], CTX)};flex-shrink:0"></div>'
+                  f'{esc({'MEX': 'Importación México', 'COGEN': 'Ingenios', 'MOTORES': 'Motores', 'SOLAR': 'Solar', 'VAPOR': 'Vapor', 'HIDRO': 'Hidro', 'GAS': 'Turbinas de gas', 'CARIBE': 'Caribe'}.get(x["tech"], TECH_NAME_POS.get(x["tech"], x["tech"])))} <span class="mono" style="color:{G2};font-size:15px">{x["real"]/tot*100:.1f}%</span></div>' for x in r)
     return (f'<div style="display:flex;border:1px solid {DIV}">{segs}</div>'
-            f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 18px;margin-top:10px">{leg}</div>')
+            f'<div style="display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 14px;margin-top:10px">{leg}</div>')
 
 
 def diverging(rows, label_key, maxabs, show_vals=True):
@@ -116,11 +116,12 @@ def diverging(rows, label_key, maxabs, show_vals=True):
         ptxt = f"{signo(p,1)}%" if p is not None else '—'
         bar = (f'<div style="position:absolute;left:50%;width:{w:.1f}%;height:10px;background:{BLUE}"></div>' if d > 0 else
                f'<div style="position:absolute;right:50%;width:{w:.1f}%;height:10px;background:{CTX}"></div>')
-        out += f"""<div style="margin-bottom:11px">
+        out += f"""<div style="margin-bottom:9px">
 <div style="display:flex;justify-content:space-between;font-size:18px;gap:10px"><span>{esc(r[label_key])}</span>
 <span class="mono" style="font-weight:600;color:{BLUE if d>0 else G2};white-space:nowrap">{signo(d,0)} MWh <span style="font-weight:400;font-size:14px">{ptxt}</span></span></div>
-<div style="position:relative;height:10px;background:{GRID};margin-top:4px">{bar}<div style="position:absolute;left:50%;top:-3px;width:2px;height:16px;background:{NAVY}"></div></div>
-{f'<div class="mono" style="font-size:14px;color:{G3};margin-top:3px">real {n0(r["real"])} · prog {n0(r["prog"])}</div>' if show_vals else ''}
+<div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+<div style="position:relative;flex:1;height:10px;background:{GRID}">{bar}<div style="position:absolute;left:50%;top:-3px;width:2px;height:16px;background:{NAVY}"></div></div>
+{f'<span class="mono" style="font-size:14px;color:{G3};white-space:nowrap">{n0(r["real"])} / {n0(r["prog"])}</span>' if show_vals else ''}</div>
 </div>"""
     return out
 
@@ -145,17 +146,17 @@ def build_pos(c):
             (f'<div style="font-size:15px;color:{G2};line-height:1.45">máx <b style="color:{NAVY}">{c["poe_max"]["poe"]:.2f}</b> · {c["poe_max"]["de"][:2]}h<br>'
              f'mín <b style="color:{NAVY}">{c["poe_min"]["poe"]:.2f}</b> · {c["poe_min"]["de"][:2]}h</div>') if c['poe_max'] else ''),
     ])
-    poe = f"""<div><div class="sec">PRECIO DE OPORTUNIDAD (POE) POR HORA · US$/MWh</div>{poe_chart(c['poe'], H=200)}</div>"""
-    dem = (f"""<div><div class="sec">DEMANDA SNI POR HORA · MW</div>{dem_chart(c['dem_h'], c.get('dem_pmax_prog'))}</div>"""
+    poe = f"""<div><div class="sec">PRECIO DE OPORTUNIDAD (POE) POR HORA · US$/MWh</div>{poe_chart(c['poe'], H=165)}</div>"""
+    dem = (f"""<div><div class="sec">DEMANDA SNI POR HORA · MW</div>{dem_chart(c['dem_h'], c.get('dem_pmax_prog'), H=165)}</div>"""
            if c.get('dem_h') else '')
     mixr = f"""<div><div class="sec">MIX REAL DEL DÍA · GENERACIÓN + IMPORTACIÓN · {n0(sum(r['real'] for r in c['tech_rows']))} MWh</div>{mix_bar(c['tech_rows'])}</div>"""
 
     trows = [{**r, 'name': TECH_NAME_POS.get(r['tech'], r['tech'])} for r in c['pos3'] + c['neg3']]
     allr = trows + ([{**c['chx_row'], 'name': 'Chixoy'}] if c['chx_row'] else [])
     mx = max((abs(r['diff']) for r in allr), default=1)
-    tech = f"""<div style="flex:1"><div class="sec">POR TECNOLOGÍA · REAL VS PROGRAMADO</div>
+    tech = f"""<div style="flex:1"><div class="sec">POR TECNOLOGÍA · REAL / PROGRAMADO</div>
 {diverging(trows, 'name', mx)}
-{f'<div style="border-top:1px dashed {DIV};padding-top:10px;margin-top:4px">' + diverging([{**c["chx_row"], "name": "Chixoy"}], "name", mx) + '</div>' if c['chx_row'] else ''}
+
 </div>"""
 
     ch = c['chixoy']; cr = c['chx_row']
@@ -168,14 +169,14 @@ def build_pos(c):
 </div></div>"""
 
     mxp = max((abs(r['diff']) for r in c['top_plants']), default=1)
-    plants = f"""<div><div class="sec">TOP 5 DIFERENCIAS POR PLANTA · REAL VS PROGRAMADO</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:48px">{diverging(c['top_plants'], 'name', mxp)}</div>
+    plants = f"""<div><div class="sec">TOP 4 DIFERENCIAS POR PLANTA · REAL / PROGRAMADO</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:48px">{diverging(c['top_plants'][:4], 'name', mxp)}</div>
 <div class="mono" style="font-size:14px;color:{G3}">Cascadas, bloques y unidades sumados como una sola planta (p. ej. Renace I–IV, INDE, Xacbal + Delta).</div></div>"""
 
     body = f"""<div style="display:flex;gap:24px">{kp}</div>{poe}{dem}{mixr}
 <div style="display:flex;gap:48px">{tech}{chx}</div>{plants}"""
     return frame('MERCADO MAYORISTA · POSDESPACHO DIARIO', title, subtitle, body,
-                 f"AMM · PosDespacho {d:%d/%m/%Y} · sem. {c['week']}", 1756)
+                 f"AMM · PosDespacho {d:%d/%m/%Y} · sem. {c['week']}", 1756, gap=20)
 
 
 def texto_pos(c):

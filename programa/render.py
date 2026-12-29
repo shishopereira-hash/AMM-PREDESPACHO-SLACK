@@ -50,11 +50,11 @@ body{{{{margin:0}}}} .mono{{{{font-family:'IBM Plex Mono',monospace}}}}
 table{{{{border-collapse:collapse}}}}
 </style></head><body>"""
 
-def frame(label, title, subtitle, body, source, height):
+def frame(label, title, subtitle, body, source, height, gap=28):
     return HEAD.format(title=esc(title)) + f"""
 <div id="page" style="width:1080px;min-height:{max(height or 1080, 1080)}px;box-sizing:border-box;background:#fff;color:{NAVY};font-family:'Space Grotesk',sans-serif;display:flex;flex-direction:column">
 <div style="display:flex;height:10px"><div style="flex:3;background:{BLUE}"></div><div style="flex:1;background:{GOLD}"></div></div>
-<div style="flex:1;padding:44px 64px 36px;display:flex;flex-direction:column;gap:28px;justify-content:space-between">
+<div style="flex:1;padding:44px 64px 36px;display:flex;flex-direction:column;gap:{gap}px;justify-content:space-between">
  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:32px">
   <div style="display:flex;flex-direction:column;gap:12px">
    <div class="mono" style="font-size:20px;font-weight:500;letter-spacing:.12em;color:{BLUE}">{esc(label)}</div>
@@ -182,7 +182,7 @@ def build_pre(cur, prev, cur_file, prev_file, ly=None):
     bars = ''
     for i, pl in enumerate(s['top_cost']):
         w = pl['cost'] / mx * 100
-        bars += f"""<div style="margin-bottom:18px">
+        bars += f"""<div style="margin-bottom:15px">
 <div style="display:flex;justify-content:space-between;font-size:19px;margin-bottom:4px"><span><b class="mono" style="color:{G3}">{i+1}</b>&nbsp; {esc(pl['name'])}</span>
 <span class="mono" style="font-weight:600">{money(pl['cost'])} <span style="color:{G2};font-weight:400;font-size:16px">{pl['cost']/s['total_cost']*100:.1f}%</span></span></div>
 <div style="height:14px;background:{GRID}"><div style="width:{w:.1f}%;height:14px;background:{GOLD if i == 0 else BLUE}"></div></div>
@@ -207,7 +207,7 @@ def build_pre(cur, prev, cur_file, prev_file, ly=None):
 {mix_html}
 <div style="display:flex;gap:48px">{top_html}<div style="flex:1">{chx}{mant}</div></div>"""
     source = f"AMM · Programación semanal, sem. {s['week']}"
-    return frame('MERCADO MAYORISTA · PREDESPACHO SEMANAL', title, subtitle, body, source, 1756), s, p
+    return frame('MERCADO MAYORISTA · PREDESPACHO SEMANAL', title, subtitle, body, source, 1756, gap=22), s, p
 
 
 # ====================== REDESPACHO ======================
