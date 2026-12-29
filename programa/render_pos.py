@@ -142,7 +142,7 @@ def build_pos(c):
             f'<span style="font-size:16px;color:{G2}">prog {n0(c["dem_prog"])} · </span>{var_html(dp, 13)}'),
         kpi('DEMANDA MÁXIMA', n0(c['dmax']) if c['dmax'] else '—', 'MW',
             f'<span style="font-size:17px;color:{G2}">a las {c["dmax_hora"] or "—"}</span>'),
-        kpi('POE PROMEDIO', f"{c['poe_prom']:.2f}" if c['poe_prom'] else '—', 'US$/MWh',
+        kpi('POE PROMEDIO US$/MWh', f"{c['poe_prom']:.2f}" if c['poe_prom'] else '—', '',
             (f'<div style="font-size:15px;color:{G2};line-height:1.45">máx <b style="color:{NAVY}">{c["poe_max"]["poe"]:.2f}</b> · {c["poe_max"]["de"][:2]}h<br>'
              f'mín <b style="color:{NAVY}">{c["poe_min"]["poe"]:.2f}</b> · {c["poe_min"]["de"][:2]}h</div>') if c['poe_max'] else ''),
     ])
