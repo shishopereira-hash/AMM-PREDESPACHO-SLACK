@@ -109,6 +109,7 @@ def parse_file(path):
         return next((v for k, v in special.items() if k.startswith(key)), None)
     out['dem_energy'] = sp('DEMANDA DE ENERGIA S.N.I')
     out['dem_power'] = sp('DEM. MAX POTENCIA')
+    out['dem_h'] = dem_horaria(wb)
     out['dem_energy_exp'] = sp('DEM. ENERGIA S.N.I. + EXPORTACIONES')
     # Los redespachos de la AMM traen las 7 columnas, con ceros en los días que no cambian:
     # se dejan solo los días con demanda programada (los días vigentes del redespacho).
@@ -167,6 +168,22 @@ def cvg_for(plant, day, by_nemo, by_name):
         return max(hits, key=lambda c: c.get('prio', 0))['cvg']   # la versión más reciente manda
     return by_nemo[nemo][0]['cvg']
 
+
+
+def dem_horaria(wb):
+    """Hoja DEM: pronóstico de demanda de potencia hora por hora (MW). {fecha: [24 valores]}"""
+    if 'DEM' not in wb.sheetnames: return {}
+    rows = list(wb['DEM'].iter_rows(max_row=40, values_only=True))
+    try:
+        h = next(i for i, r in enumerate(rows) if r and any(str(c or '').strip().upper().startswith('HORA') for c in r[:3]))
+    except StopIteration:
+        return {}
+    cols = [(j, c.date()) for j, c in enumerate(rows[h]) if isinstance(c, dt.datetime)]
+    res = {}
+    for j, d in cols:
+        v = [r[j] for r in rows[h + 1:h + 25] if r and j < len(r) and isinstance(r[j], (int, float)) and not isinstance(r[j], bool)]
+        if len(v) == 24 and sum(v) > 0: res[d] = v
+    return res
 
 def plant_costs(data, days=None):
     """Costo por planta = Σ energía diaria × CVG vigente ese día."""
@@ -260,6 +277,7 @@ def merge_versions(versions):
                 bp['daily'][i] = vp[key]['daily'][j] if key in vp else 0.0
             for f in ('dem_energy', 'dem_power', 'dem_energy_exp'):
                 if v.get(f) and base.get(f): base[f][i] = v[f][j]
+            if d in v.get('dem_h', {}): base.setdefault('dem_h', {})[d] = v['dem_h'][d]
         base['obs'] = v['obs']; base['rev'] = v['rev']; base['is_rep'] = v['is_rep']
         base['file'] = v['file']
     return base

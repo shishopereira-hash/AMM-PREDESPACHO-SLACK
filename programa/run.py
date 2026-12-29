@@ -10,7 +10,7 @@ Uso:
 """
 import sys, re, asyncio, datetime as dt
 from pathlib import Path
-from parse_pds import parse_file, merge_versions
+from parse_pds import parse_file, merge_versions, summary
 from render import build_pre, build_rep, to_png
 
 
@@ -44,7 +44,13 @@ def main():
             print(f'SIN_SEMANA_ANTERIOR: falta la semana {wk-1} para comparar'); sys.exit(3)
         prevs = [parse_file(x[2]) for x in idx[wk - 1]]   # original + redespachos de la semana anterior
         prev = merge_versions(prevs)                       # semana anterior vigente (con redespachos)
-        html, s, p = build_pre(parse_file(cur), prev, cur.name, prev['file'])
+        ly = None                                           # misma semana del año anterior (vigente), si existe
+        fold = Path(folder)
+        if fold.name.isdigit() and (fold.parent / str(int(fold.name) - 1)).exists():
+            idx_ly = index(str(fold.parent / str(int(fold.name) - 1)))
+            if wk in idx_ly:
+                ly = summary(merge_versions([parse_file(x[2]) for x in idx_ly[wk]]))
+        html, s, p = build_pre(parse_file(cur), prev, cur.name, prev['file'], ly)
         name = f'{wk:02d}_predespacho'
     else:
         if wk is None:

@@ -95,19 +95,58 @@ def donut(parts, total, center_top, center_bottom, size=280):
 <text x="{cx}" y="{cy+22}" text-anchor="middle" font-family="IBM Plex Mono" font-size="17" fill="{G2}">{center_bottom}</text></svg>"""
 
 
+
+# ---- Propuesta 2027 ----
+REN = ['HIDRO', 'CHIXOY', 'SOLAR', 'EOLICA', 'GEO']   # renovable sin biomasa (los ingenios pueden quemar carbón)
+
+def ren_pct(m):
+    tot = sum(m.values())
+    return sum(m.get(t, 0) for t in REN) / tot * 100 if tot else 0
+
+def mer_import(data, days=None):
+    """Importación del MER (el predespacho la trae como 'IMPORTACIONES MER (-)'). Power BI la suma al total."""
+    days = days or data['days']
+    idx = [data['days'].index(d) for d in days if d in data['days']]
+    return sum(sum(p['daily'][i] for i in idx) for p in data['plants']
+               if p['tech'].startswith('MER:') and 'IMPORTACIONES MER' in p['tech'])
+
+def mant_agrupados(mants, n=5):
+    """Mantenimientos programados agrupados por equipo: una fila por unidad (MW = el mayor; cuántos tiene)."""
+    g = {}
+    for x in mants:
+        if x['tipo'] != 'P': continue
+        k = x['equipo']
+        a = g.setdefault(k, {'equipo': k, 'mw': 0.0, 'n': 0})
+        a['mw'] = max(a['mw'], x['mw']); a['n'] += 1
+    return sorted(g.values(), key=lambda a: -a['mw'])[:n]
+
+def pts_html(d, size=18):
+    if d is None: return ''
+    if abs(d) < 0.05: return f'<span style="color:{G3};font-size:{size}px">= 0.0 pts</span>'
+    up = d > 0
+    return f'<span style="color:{BLUE if up else G2};font-size:{size}px;font-weight:600">{"▲" if up else "▼"} {"+" if up else "−"}{abs(d):.1f} pts</span>'
+
+def ly_html(p, lbl, size=15):
+    if p is None: return ''
+    return f'<div style="font-size:{size}px;color:{G3};margin-top:4px">vs {lbl}: {"+" if p >= 0 else "−"}{abs(p):.1f}%</div>'
+
 # ====================== PREDESPACHO ======================
-def build_pre(cur, prev, cur_file, prev_file):
+def build_pre(cur, prev, cur_file, prev_file, ly=None):
     s, p = summary(cur), summary(prev)
+    s['imp'], p['imp'] = mer_import(cur), mer_import(prev)
+    s['ren'], p['ren'] = ren_pct(s['mix']), ren_pct(p['mix'])
+    lyl = f"sem. {ly['week']} {ly['days'][0].year}" if ly else ''
+    if ly: ly['ren'] = ren_pct(ly['mix'])
     d_dem, d_peak, d_cost = pct(s['dem'], p['dem']), pct(s['peak'], p['peak']), pct(s['total_cost'], p['total_cost'])
     title = (f"Semana {s['week']}: {'más' if d_dem >= 0 else 'menos'} demanda y un costo operativo "
              f"{abs(d_cost):.1f}% {'menor' if d_cost < 0 else 'mayor'}")
     subtitle = f"Predespacho semanal · {period(s['days'])} · variaciones vs semana {p['week']}"
     mp = s['mant']
     kpis = ''.join([
-        kpi('DEMANDA SNI', n1(s['dem']/1000), 'GWh', var_html(pct(s['dem'], p['dem']))),
-        kpi('PICO DE POTENCIA', n0(s['peak']), 'MW', var_html(d_peak)),
-        kpi('COSTO OPERATIVO', f"{s['total_cost']/1e6:,.2f}", 'M US$', var_html(d_cost)),
-        kpi('MANTENIMIENTOS PROG.', str(mp.get('P', [0, 0])[0]), '', f'<span style="color:{G2};font-size:18px">{n1(mp.get("P",[0,0])[1])} MW</span>'),
+        kpi('DEMANDA SNI', n1(s['dem']/1000), 'GWh', var_html(pct(s['dem'], p['dem'])) + (ly_html(pct(s['dem'], ly['dem']), lyl) if ly else '')),
+        kpi('PICO DE POTENCIA', n0(s['peak']), 'MW', var_html(d_peak) + (ly_html(pct(s['peak'], ly['peak']), lyl) if ly else '')),
+        kpi('COSTO OPERATIVO', f"{s['total_cost']/1e6:,.2f}", 'M US$', var_html(d_cost) + (ly_html(pct(s['total_cost'], ly['total_cost']), lyl) if ly else '')),
+        kpi('RENOVABLE', f"{s['ren']:.1f}", '%', pts_html(s['ren'] - p['ren']) + (f'<div style="font-size:15px;color:{G3};margin-top:4px">vs {lyl}: {"+" if s["ren"]-ly["ren"]>=0 else "−"}{abs(s["ren"]-ly["ren"]):.1f} pts</div>' if ly else '')),
     ])
     # Mix
     order = sorted([t for t in MIX_ORDER if s['mix'].get(t, 0) > 0.5], key=lambda t: -s['mix'][t])
@@ -116,17 +155,28 @@ def build_pre(cur, prev, cur_file, prev_file):
     for t in order:
         v = s['mix'][t]; pv = p['mix'].get(t, 0)
         rows += f"""<tr style="border-bottom:1px solid {GRID}">
-<td style="padding:10px 0;width:20px"><div style="width:14px;height:14px;background:{TECH_COLOR[t]}"></div></td>
-<td style="padding:10px 8px;font-size:21px">{TECH_NAME[t]}</td>
+<td style="padding:8px 0;width:20px"><div style="width:14px;height:14px;background:{TECH_COLOR[t]}"></div></td>
+<td style="padding:8px 8px;font-size:21px">{TECH_NAME[t]}</td>
 <td class="mono" style="text-align:right;font-size:19px;font-weight:600">{n1(v/1000)}</td>
 <td class="mono" style="text-align:right;font-size:18px;color:{G2};padding-left:14px">{v/tot*100:.1f}%</td>
 <td class="mono" style="text-align:right;padding-left:14px;white-space:nowrap">{var_html(pct(v, pv) if pv else None, 14)}</td></tr>"""
+    imp_rows = f"""<tr style="border-top:2px dashed {DIV}">
+<td style="padding:10px 0"><div style="width:14px;height:14px;border:2px solid {G3};box-sizing:border-box"></div></td>
+<td style="padding:10px 8px;font-size:21px">Importación MER</td>
+<td class="mono" style="text-align:right;font-size:19px;font-weight:600">{n1(s['imp']/1000)}</td>
+<td class="mono" style="text-align:right;font-size:18px;color:{G2};padding-left:14px">—</td>
+<td class="mono" style="text-align:right;padding-left:14px;white-space:nowrap">{var_html(pct(s['imp'], p['imp']) if p['imp'] > 0.5 else None, 14)}</td></tr>
+<tr style="border-top:2px solid {NAVY}">
+<td></td><td style="padding:10px 8px;font-size:21px;font-weight:700">Total con importación</td>
+<td class="mono" style="text-align:right;font-size:19px;font-weight:700">{n1((tot + s['imp'])/1000)}</td><td></td>
+<td class="mono" style="text-align:right;padding-left:14px;white-space:nowrap">{var_html(pct(tot + s['imp'], p['gen_total'] + p['imp']), 14)}</td></tr>"""
     mix_html = f"""<div><div class="sec">MIX DE GENERACIÓN PROGRAMADO</div>
 <div style="display:flex;gap:36px;align-items:center">
 {donut([(t, s['mix'][t]) for t in order], tot, n1(tot/1000), 'GWh generación', size=330)}
 <table style="flex:1"><tr class="mono" style="font-size:14px;color:{G3};letter-spacing:.06em">
-<td></td><td style="padding:0 8px 4px">TECNOLOGÍA</td><td style="text-align:right">GWh</td><td style="text-align:right">PART.</td><td style="text-align:right">VS SEM. {p['week']}</td></tr>{rows}</table>
-</div></div>"""
+<td></td><td style="padding:0 8px 4px">TECNOLOGÍA</td><td style="text-align:right">GWh</td><td style="text-align:right">PART.</td><td style="text-align:right">VS SEM. {p['week']}</td></tr>{rows}{imp_rows}</table>
+</div>
+<div class="mono" style="font-size:15px;color:{G3};margin-top:8px">Renovable = hidro + Chixoy + solar + eólica + geotérmica (sin ingenios). El total con importación es el que muestra Power BI.</div></div>"""
     # Top 5 costo
     mx = s['top_cost'][0]['cost']
     bars = ''
@@ -147,7 +197,7 @@ def build_pre(cur, prev, cur_file, prev_file):
  <div><div class="mono" style="font-size:16px;color:{G2}">VALOR DEL AGUA</div><div class="mono" style="font-size:34px;font-weight:600">{s['chixoy_wv']:.2f}<span style="font-size:18px;color:{G2}"> US$/MWh</span></div>{var_html(pct(s['chixoy_wv'], p['chixoy_wv']),14)}</div>
 </div>"""
     tm = ''.join(f"""<div style="display:flex;justify-content:space-between;font-size:18px;padding:4px 0;border-bottom:1px solid {GRID}">
-<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;margin-right:12px">{esc(x['equipo'])}</span><span class="mono" style="font-weight:600;white-space:nowrap">{n1(x['mw'])} MW</span></div>""" for x in s['top_mant'])
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;margin-right:12px">{esc(x['equipo'])}{f' <span class="mono" style="font-size:15px;color:{G3}">· {x["n"]} mant.</span>' if x['n'] > 1 else ''}</span><span class="mono" style="font-weight:600;white-space:nowrap">{n1(x['mw'])} MW</span></div>""" for x in mant_agrupados(cur['mants']))
     c = lambda k: mp.get(k, [0, 0.0])
     mant = f"""<div class="sec">MANTENIMIENTOS</div>
 <div class="mono" style="font-size:17px;color:{G2};margin-bottom:8px;line-height:1.5">
@@ -250,7 +300,12 @@ f'<div class="mono" style="padding-bottom:6px"><div style="font-size:36px;font-w
  <div><div style="font-size:16px;color:{G2}">COSTO</div><div style="font-size:26px;font-weight:600;white-space:nowrap">{money(cxo['cost'])} → <span style="color:{BLUE}">{money(cxn['cost'])}</span></div>{var_html(pct(cxn['cost'], cxo['cost']),14)}</div>
 </div></div>"""
 
-    body = f"""{nota}{cost}<div style="display:flex;gap:40px">{dumb}{plants}</div>{chx}"""
+    io_, in_ = mer_import(old, days), mer_import(new, days)
+    ro_, rn_ = ren_pct(mo), ren_pct(mn)
+    extra = f"""<div class="mono" style="display:flex;gap:40px;font-size:18px;color:{G2};margin-top:-8px">
+<div>RENOVABLE <b style="color:{NAVY}">{ro_:.1f}% → <span style="color:{BLUE}">{rn_:.1f}%</span></b> {pts_html(rn_ - ro_, 15)}</div>
+<div>IMPORTACIÓN MER <b style="color:{NAVY}">{n0(io_)} → <span style="color:{BLUE}">{n0(in_)}</span> MWh</b></div></div>"""
+    body = f"""{nota}{cost}<div style="display:flex;gap:40px">{dumb}{plants}</div>{extra}{chx}"""
     source = f"AMM · Ajuste a la programación semanal ({new['rev']})"
     res = {'co': co, 'cn': cn, 'mo': mo, 'mn': mn, 'wvo': wvo, 'wvn': wvn, 'changes': ch, 'notes': notes}
     return frame('MERCADO MAYORISTA · REDESPACHO SEMANAL', title, subtitle, body, source, 1756), res

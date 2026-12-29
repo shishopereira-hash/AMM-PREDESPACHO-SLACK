@@ -59,6 +59,19 @@ def parse_pos(path):
     for name, val in zip(rows[hdr], rows[hdr + 1]):
         if name is not None and str(name).strip():
             real[str(name).strip()] = _f(val) or 0.0
+    # Demanda SNI hora por hora (filas 1..24 debajo de la fila del día)
+    jd = next((j for j, c in enumerate(rows[hdr]) if c is not None and str(c).strip() == 'Demanda SNI'), None)
+    # Desde las bandas nuevas algunas horas vienen en cuartos (10.15, 10.3, 10.45, 11 = la hora que termina a las 11):
+    # la demanda de la hora es el promedio de sus cuartos.
+    grupos = {}
+    if jd is not None:
+        for r in list(wb['Carga Horaria'].iter_rows(max_row=hdr + 140, values_only=True))[hdr + 2:]:
+            x = _f(r[0]) if r else None
+            if not x or jd >= len(r) or _f(r[jd]) is None: continue
+            hora = int(x) if abs(x - round(x)) < 1e-9 else int(x) + 1
+            if 1 <= hora <= 24: grupos.setdefault(hora, []).append(_f(r[jd]))
+            if hora == 24 and abs(x - 24) < 1e-9: break
+    out['dem_h'] = [sum(grupos[h]) / len(grupos[h]) for h in range(1, 25)] if len(grupos) == 24 else []
     out['total_gen'] = real.pop('Total Generado', None)
     out['dem_real'] = real.pop('Demanda SNI', None)
     out['real'] = real
@@ -209,4 +222,5 @@ def comparar(pos, prog):
         'poe': poe, 'poe_prom': sum(pvals) / len(pvals) if pvals else None, 'poe_max': pmax, 'poe_min': pmin,
         'chixoy': pos['chixoy'], 'chx_row': chx_row,
         'tech_rows': tech_rows, 'pos3': pos3, 'neg3': neg3, 'top_plants': top_plants, 'sin_tech': sin_tech,
+        'dem_h': pos.get('dem_h', []), 'dem_pmax_prog': (prog.get('dem_power') or [None] * (i + 1))[i],
     }
