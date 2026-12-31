@@ -134,7 +134,7 @@ def build_pos(c):
         title = f"{dia}: demanda igual a lo programado"
     else:
         title = f"{dia}: demanda {abs(dp):.1f}% {'bajo' if dp < 0 else 'sobre'} lo programado"
-    subtitle = f"PosDespacho vs programa semanal (sem. {c['week']}) · {fecha_larga(d)}"
+    subtitle = f"PosDespacho vs programa semanal (sem. {c['week']}) · {d.day} de {MESES[d.month-1]} {d.year}"
 
     kp = ''.join([
         kpi('GENERACIÓN TOTAL REAL', n0(c['total_gen']), 'MWh', ''),
