@@ -1,5 +1,5 @@
 """Imagen (línea gráfica ER) del PosDespacho diario vs programa semanal."""
-from render import (frame, kpi, var_html, esc, n0, n1, MESES, TECH_NAME,
+from render import (frame, kpi, var_html, esc, n0, n1, MESES, TECH_NAME, TECH_COLOR,
                     BLUE, GOLD, NAVY, G2, G3, GRID, DIV, CTX)
 from parse_pds import pct
 
@@ -62,6 +62,51 @@ def poe_chart(poe, W=952, H=240):
     return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}">{"".join(g)}</svg>'
 
 
+def dem_chart(real, pmax=None, W=952, H=200):
+    """Demanda SNI hora por hora (promedio de cada hora, MW) con la demanda máxima programada como referencia.
+    No se dibuja la curva horaria de la hoja DEM del predespacho: su pico queda ~300 MW abajo de la
+    'DEM. MAX POTENCIA' del mismo archivo, así que no es comparable hora por hora."""
+    if not real: return ''
+    vals = real + ([pmax] if pmax else [])
+    lo = min(vals) * 0.92; hi = max(vals) * 1.06
+    X0, X1, Y0, Y1 = 72, W - 10, 16, H - 34
+    sx = lambda i: X0 + (X1 - X0) * (i + 0.5) / 24
+    sy = lambda v: Y1 - (Y1 - Y0) * (v - lo) / (hi - lo)
+    step = 250 if hi - lo > 700 else 100
+    g = []
+    for t in range(int(lo // step + 1) * step, int(hi) + 1, step):
+        g.append(f'<line x1="{X0}" y1="{sy(t):.1f}" x2="{X1}" y2="{sy(t):.1f}" stroke="{GRID}"/>'
+                 f'<text x="{X0-8}" y="{sy(t)+5:.1f}" text-anchor="end" font-size="15" fill="{G3}" font-family="IBM Plex Mono">{t:,}</text>')
+    g.append(f'<text transform="translate(13,{(Y0+Y1)/2:.1f}) rotate(-90)" text-anchor="middle" font-size="14" fill="{G3}" font-family="IBM Plex Mono">MW</text>')
+    HALO = 'stroke="#fff" stroke-width="5" paint-order="stroke"'
+    if pmax:
+        g.append(f'<line x1="{X0}" y1="{sy(pmax):.1f}" x2="{X1}" y2="{sy(pmax):.1f}" stroke="{G3}" stroke-width="1.8" stroke-dasharray="7 5"/>'
+                 f'<text x="{X0+8}" y="{sy(pmax)-8:.1f}" {HALO} font-size="13" fill="{G2}" font-family="IBM Plex Mono">máx. programada {pmax:,.0f} MW</text>')
+    xs = [sx(i) for i in range(24)]
+    area = f'M{xs[0]:.1f},{Y1} ' + ' '.join(f'L{x:.1f},{sy(v):.1f}' for x, v in zip(xs, real)) + f' L{xs[-1]:.1f},{Y1} Z'
+    g.append(f'<path d="{area}" fill="{BLUE}" fill-opacity="0.07"/>')
+    g.append(f'<polyline points="{" ".join(f"{x:.1f},{sy(v):.1f}" for x, v in zip(xs, real))}" fill="none" stroke="{BLUE}" stroke-width="3.5" stroke-linejoin="round"/>')
+    im = real.index(max(real))
+    g.append(f'<circle cx="{xs[im]:.1f}" cy="{sy(real[im]):.1f}" r="7" fill="{GOLD}" stroke="{NAVY}" stroke-width="2"/>')
+    g.append(f'<text x="{min(max(xs[im], X0+80), X1-80):.1f}" y="{sy(real[im])+26:.1f}" text-anchor="middle" {HALO} font-size="13" font-weight="600" fill="{NAVY}" font-family="IBM Plex Mono">{real[im]:,.0f} MW · {im+1:02d}h</text>')
+    for i in range(0, 24, 3):
+        g.append(f'<text x="{sx(i):.1f}" y="{H-8}" text-anchor="middle" font-size="14" fill="{G3}" font-family="IBM Plex Mono">{i+1:02d}h</text>')
+    g.append(f'<line x1="{X0}" y1="{Y1}" x2="{X1}" y2="{Y1}" stroke="{NAVY}" stroke-width="2"/>')
+    return f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}">{"".join(g)}</svg>'
+
+
+def mix_bar(rows):
+    """Barra 100 % con el mix real del día por tecnología."""
+    r = sorted([x for x in rows if x['real'] > 0.5], key=lambda x: -x['real'])
+    tot = sum(x['real'] for x in r)
+    if not tot: return ''
+    segs = ''.join(f'<div style="width:{x["real"]/tot*100:.2f}%;background:{TECH_COLOR.get(x["tech"], CTX)};height:30px"></div>' for x in r)
+    leg = ''.join(f'<div style="display:flex;align-items:center;gap:6px;font-size:15px;white-space:nowrap"><div style="width:13px;height:13px;background:{TECH_COLOR.get(x["tech"], CTX)};flex-shrink:0"></div>'
+                  f'{esc({'MEX': 'Importación México', 'COGEN': 'Ingenios', 'MOTORES': 'Motores', 'SOLAR': 'Solar', 'VAPOR': 'Vapor', 'HIDRO': 'Hidro', 'GAS': 'Turbinas de gas', 'CARIBE': 'Caribe'}.get(x["tech"], TECH_NAME_POS.get(x["tech"], x["tech"])))} <span class="mono" style="color:{G2};font-size:15px">{x["real"]/tot*100:.1f}%</span></div>' for x in r)
+    return (f'<div style="display:flex;border:1px solid {DIV}">{segs}</div>'
+            f'<div style="display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 14px;margin-top:10px">{leg}</div>')
+
+
 def diverging(rows, label_key, maxabs, show_vals=True):
     """Barras divergentes: positivas (real > programado) en azul a la derecha, negativas en gris a la izquierda."""
     out = ''
@@ -71,11 +116,12 @@ def diverging(rows, label_key, maxabs, show_vals=True):
         ptxt = f"{signo(p,1)}%" if p is not None else '—'
         bar = (f'<div style="position:absolute;left:50%;width:{w:.1f}%;height:10px;background:{BLUE}"></div>' if d > 0 else
                f'<div style="position:absolute;right:50%;width:{w:.1f}%;height:10px;background:{CTX}"></div>')
-        out += f"""<div style="margin-bottom:11px">
+        out += f"""<div style="margin-bottom:9px">
 <div style="display:flex;justify-content:space-between;font-size:18px;gap:10px"><span>{esc(r[label_key])}</span>
 <span class="mono" style="font-weight:600;color:{BLUE if d>0 else G2};white-space:nowrap">{signo(d,0)} MWh <span style="font-weight:400;font-size:14px">{ptxt}</span></span></div>
-<div style="position:relative;height:10px;background:{GRID};margin-top:4px">{bar}<div style="position:absolute;left:50%;top:-3px;width:2px;height:16px;background:{NAVY}"></div></div>
-{f'<div class="mono" style="font-size:14px;color:{G3};margin-top:3px">real {n0(r["real"])} · prog {n0(r["prog"])}</div>' if show_vals else ''}
+<div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+<div style="position:relative;flex:1;height:10px;background:{GRID}">{bar}<div style="position:absolute;left:50%;top:-3px;width:2px;height:16px;background:{NAVY}"></div></div>
+{f'<span class="mono" style="font-size:14px;color:{G3};white-space:nowrap">{n0(r["real"])} / {n0(r["prog"])}</span>' if show_vals else ''}</div>
 </div>"""
     return out
 
@@ -96,16 +142,21 @@ def build_pos(c):
             f'<span style="font-size:16px;color:{G2}">prog {n0(c["dem_prog"])} · </span>{var_html(dp, 13)}'),
         kpi('DEMANDA MÁXIMA', n0(c['dmax']) if c['dmax'] else '—', 'MW',
             f'<span style="font-size:17px;color:{G2}">a las {c["dmax_hora"] or "—"}</span>'),
-        kpi('POE PROMEDIO', f"{c['poe_prom']:.2f}" if c['poe_prom'] else '—', 'US$/MWh', ''),
+        kpi('POE PROMEDIO US$/MWh', f"{c['poe_prom']:.2f}" if c['poe_prom'] else '—', '',
+            (f'<div style="font-size:15px;color:{G2};line-height:1.45">máx <b style="color:{NAVY}">{c["poe_max"]["poe"]:.2f}</b> · {c["poe_max"]["de"][:2]}h<br>'
+             f'mín <b style="color:{NAVY}">{c["poe_min"]["poe"]:.2f}</b> · {c["poe_min"]["de"][:2]}h</div>') if c['poe_max'] else ''),
     ])
-    poe = f"""<div><div class="sec">PRECIO DE OPORTUNIDAD (POE) POR HORA · US$/MWh</div>{poe_chart(c['poe'])}</div>"""
+    poe = f"""<div><div class="sec">PRECIO DE OPORTUNIDAD (POE) POR HORA · US$/MWh</div>{poe_chart(c['poe'], H=165)}</div>"""
+    dem = (f"""<div><div class="sec">DEMANDA SNI POR HORA · MW</div>{dem_chart(c['dem_h'], c.get('dem_pmax_prog'), H=165)}</div>"""
+           if c.get('dem_h') else '')
+    mixr = f"""<div><div class="sec">MIX REAL DEL DÍA · GENERACIÓN + IMPORTACIÓN · {n0(sum(r['real'] for r in c['tech_rows']))} MWh</div>{mix_bar(c['tech_rows'])}</div>"""
 
     trows = [{**r, 'name': TECH_NAME_POS.get(r['tech'], r['tech'])} for r in c['pos3'] + c['neg3']]
     allr = trows + ([{**c['chx_row'], 'name': 'Chixoy'}] if c['chx_row'] else [])
     mx = max((abs(r['diff']) for r in allr), default=1)
-    tech = f"""<div style="flex:1"><div class="sec">POR TECNOLOGÍA · REAL VS PROGRAMADO</div>
+    tech = f"""<div style="flex:1"><div class="sec">POR TECNOLOGÍA · REAL / PROGRAMADO</div>
 {diverging(trows, 'name', mx)}
-{f'<div style="border-top:1px dashed {DIV};padding-top:10px;margin-top:4px">' + diverging([{**c["chx_row"], "name": "Chixoy"}], "name", mx) + '</div>' if c['chx_row'] else ''}
+
 </div>"""
 
     ch = c['chixoy']; cr = c['chx_row']
@@ -118,14 +169,14 @@ def build_pos(c):
 </div></div>"""
 
     mxp = max((abs(r['diff']) for r in c['top_plants']), default=1)
-    plants = f"""<div><div class="sec">TOP 5 DIFERENCIAS POR PLANTA · REAL VS PROGRAMADO</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:48px">{diverging(c['top_plants'], 'name', mxp)}</div>
+    plants = f"""<div><div class="sec">TOP 4 DIFERENCIAS POR PLANTA · REAL / PROGRAMADO</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:48px">{diverging(c['top_plants'][:4], 'name', mxp)}</div>
 <div class="mono" style="font-size:14px;color:{G3}">Cascadas, bloques y unidades sumados como una sola planta (p. ej. Renace I–IV, INDE, Xacbal + Delta).</div></div>"""
 
-    body = f"""<div style="display:flex;gap:24px">{kp}</div>{poe}
+    body = f"""<div style="display:flex;gap:24px">{kp}</div>{poe}{dem}{mixr}
 <div style="display:flex;gap:48px">{tech}{chx}</div>{plants}"""
     return frame('MERCADO MAYORISTA · POSDESPACHO DIARIO', title, subtitle, body,
-                 f"AMM · PosDespacho {d:%d/%m/%Y} · sem. {c['week']}", 1756)
+                 f"AMM · PosDespacho {d:%d/%m/%Y} · sem. {c['week']}", 1756, gap=20)
 
 
 def texto_pos(c):
