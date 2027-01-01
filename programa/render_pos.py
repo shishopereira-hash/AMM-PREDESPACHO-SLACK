@@ -5,6 +5,8 @@ from parse_pds import pct
 
 DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 TECH_NAME_POS = {**TECH_NAME, 'MEX': 'Importación oportunidad México'}
+# nombres cortos para la leyenda del mix real del día
+MIX_NAME = {'MEX': 'Importación México', 'COGEN': 'Ingenios', 'MOTORES': 'Motores', 'SOLAR': 'Solar', 'VAPOR': 'Vapor', 'HIDRO': 'Hidro', 'GAS': 'Turbinas de gas', 'CARIBE': 'Caribe'}
 
 
 def fecha_larga(d):
@@ -102,7 +104,7 @@ def mix_bar(rows):
     if not tot: return ''
     segs = ''.join(f'<div style="width:{x["real"]/tot*100:.2f}%;background:{TECH_COLOR.get(x["tech"], CTX)};height:30px"></div>' for x in r)
     leg = ''.join(f'<div style="display:flex;align-items:center;gap:6px;font-size:15px;white-space:nowrap"><div style="width:13px;height:13px;background:{TECH_COLOR.get(x["tech"], CTX)};flex-shrink:0"></div>'
-                  f'{esc({'MEX': 'Importación México', 'COGEN': 'Ingenios', 'MOTORES': 'Motores', 'SOLAR': 'Solar', 'VAPOR': 'Vapor', 'HIDRO': 'Hidro', 'GAS': 'Turbinas de gas', 'CARIBE': 'Caribe'}.get(x["tech"], TECH_NAME_POS.get(x["tech"], x["tech"])))} <span class="mono" style="color:{G2};font-size:15px">{x["real"]/tot*100:.1f}%</span></div>' for x in r)
+                  f'{esc(MIX_NAME.get(x["tech"], TECH_NAME_POS.get(x["tech"], x["tech"])))} <span class="mono" style="color:{G2};font-size:15px">{x["real"]/tot*100:.1f}%</span></div>' for x in r)
     return (f'<div style="display:flex;border:1px solid {DIV}">{segs}</div>'
             f'<div style="display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 14px;margin-top:10px">{leg}</div>')
 
